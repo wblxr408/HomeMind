@@ -1,0 +1,10 @@
+-r requirements-core.txt
+# Use a matching PyTorch CPU/CUDA wheel for the target machine.
+# The recorded Windows GPU run used the official CUDA 12.6 wheels.
+torch==2.10.0
+torchvision==0.25.0
+transformers==5.24.1
+laya==0.5.10
+scipy==1.17.1
+Pillow==12.3.0
+sherpa-onnx==2.0.3

@@ -74,6 +74,18 @@ class DeviceController:
         if device not in self.state:
             return f"不支持的设备: {device}"
 
+        if self._gateway is not None and action in ('on', 'off', 'adjust', 'open', 'close'):
+            if not isinstance(params, dict) or not set(params) <= set(self.state[device]):
+                raise ValueError('不支持的设备参数')
+            desired = {'status': '关'} if action in ('off', 'close') else {**params, 'status': '开'}
+            if self._gateway.set_device_state(device, desired) is not True:
+                raise RuntimeError('设备操作未确认，网关未返回成功回执')
+            observed = self._gateway.get_device_status(device)
+            if not isinstance(observed, dict) or any(observed.get(k) != v for k, v in desired.items()):
+                raise RuntimeError('设备状态读回与目标不符，操作未确认')
+            self.state[device].update(observed)
+            return f'已完成{device}操作，状态已确认。'
+
         if action == "on":
             return self._turn_on(device, params)
         elif action == "off":

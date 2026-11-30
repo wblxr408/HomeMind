@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>HomeMind · 家庭控制台</title>
+    <link rel="icon" href="/assets/homemind-logo.png" />
+    <link rel="stylesheet" href="/assets/mind.css" />
+    <script src="/assets/mind.js" defer></script>
+  </head>
+  <body>
+    <a class="skip" href="#content">跳到主要内容</a>
+    <div class="shell">
+      <aside>
+        <div class="brand">
+          <img src="/assets/homemind-logo.png" alt="" />
+          <div><b>HomeMind</b><small>家庭控制台</small></div>
+        </div>
+        <nav aria-label="主导航" id="nav"></nav>
+        <div class="identity">
+          <span class="avatar" aria-hidden="true">人</span>
+          <div><strong id="member">家庭成员</strong><small id="role"></small></div>
+          <button class="account" id="account" aria-label="切换成员">⇄</button>
+        </div>
+      </aside>
+      <main id="content" tabindex="-1">
+        <header>
+          <div>
+            <span class="date" id="date"></span>
+            <h1 id="title">家庭概览</h1>
+          </div>
+          <div class="header-actions">
+            <span class="status" id="mode">正在连接</span
+            ><button
+              class="icon-button"
+              id="refresh"
+              aria-label="刷新当前页面"
+              title="刷新当前页面"
+            >
+              ↻
+            </button>
+          </div>
+        </header>
+        <div id="notice" role="status" aria-live="polite"></div>
+        <div id="page" aria-busy="true"></div>
+      </main>
+    </div>
+    <dialog id="auth">
+      <form id="login">
+        <h2>成员登录</h2>
+        <label>访问令牌<input id="token" type="password" autocomplete="off" required /></label>
+        <p class="message" id="login-error" role="alert"></p>
+        <div class="actions">
+          <button type="submit" class="primary">登录</button
+          ><button type="button" id="dismiss">关闭</button
+          ><button type="button" id="logout">退出登录</button>
+        </div>
+      </form>
+    </dialog>
+    <dialog id="detail">
+      <div class="spread">
+        <h2 id="detail-title">详情</h2>
+        <button class="icon-button" id="close-detail" aria-label="关闭详情">×</button>
+      </div>
+      <div id="detail-content"></div>
+    </dialog>
+  </body>
+</html>

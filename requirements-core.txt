@@ -1,0 +1,9 @@
+# Python 3.11; versions exercised by the scoped application and its behavior tests.
+Flask==3.1.3
+requests==2.34.2
+python-dotenv==1.2.4
+numpy==2.4.6
+ortools==9.15.6755
+gepa==0.1.4
+waitress==3.0.2
+tzdata==2026.6

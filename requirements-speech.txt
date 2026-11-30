@@ -1,0 +1,2 @@
+-r requirements-core.txt
+sherpa-onnx==2.0.3

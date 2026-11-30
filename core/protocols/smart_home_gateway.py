@@ -183,51 +183,60 @@ class XiaomiProtocol(ProtocolInterface):
 
 
 class HomeAssistantProtocol(ProtocolInterface):
-    """Home Assistant API 支持"""
+    """HA REST adapter. State reflects read-back, not dispatch intent."""
 
-    def __init__(self, url: str = "https://192.168.1.200:8123", token: str = ""):
-        self.url = url.rstrip("/")
-        if self.url.startswith("http://"):
-            logger.warning("[HomeAssistant] Forcing HTTPS")
-            self.url = self.url.replace("http://", "https://", 1)
-        if not self.url.startswith("https://"):
-            self.url = f"https://{self.url}"
-        self.token = token
+    def __init__(self, url="http://127.0.0.1:8123", token="", timeout=8):
+        from core.platform.home_assistant import HomeAssistantClient
+        self.client = HomeAssistantClient(url, token, timeout=timeout)
+        self.url, self.token = self.client.url, token
         self._connected = False
-        self._devices: Dict[str, Dict] = {}
+        self._devices = {}
+        self.last_receipt = None
 
-    def connect(self) -> bool:
+    def connect(self):
         try:
-            logger.info(f"[HomeAssistant] 连接到 {self.url}")
+            self._devices = {d['id']: d for d in self.client.devices()}
             self._connected = True
-            return True
-        except Exception as e:
-            logger.error(f"[HomeAssistant] 连接失败: {e}")
+        except Exception as exc:
+            logger.warning('[HomeAssistant] discovery failed: %s', exc)
             self._connected = False
-            return False
+        return self._connected
 
     def disconnect(self):
         self._connected = False
-        logger.info("[HomeAssistant] 已断开连接")
+        self.client.session.close()
 
-    def is_connected(self) -> bool:
+    def is_connected(self):
         return self._connected
 
-    def discover_devices(self) -> List[Dict[str, Any]]:
+    def discover_devices(self):
         if not self._connected:
             return []
-        logger.info("[HomeAssistant] 获取设备状态...")
-        return []
+        try:
+            self._devices = {d['id']: d for d in self.client.devices()}
+            return list(self._devices.values())
+        except Exception:
+            self._connected = False
+            return []
 
-    def get_device_status(self, device_id: str) -> Optional[Dict[str, Any]]:
-        return self._devices.get(device_id)
+    def get_device_status(self, device_id):
+        if not self._connected:
+            return None
+        try:
+            return self.client.read(device_id)['state']
+        except Exception as exc:
+            logger.warning('[HomeAssistant] state unavailable: %s', exc)
+            return None
 
-    def set_device_state(self, device_id: str, state: Dict[str, Any]) -> bool:
+    def set_device_state(self, device_id, state):
         if not self._connected:
             return False
-        self._devices[device_id] = state
-        return True
-
+        try:
+            self.last_receipt = self.client.apply(device_id, state)
+            return self.last_receipt['status'] == 'succeeded'
+        except Exception as exc:
+            self.last_receipt = {'status': 'failed', 'error': str(exc), 'device': device_id}
+            return False
 
 class SmartHomeGateway:
     """

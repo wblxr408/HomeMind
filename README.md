@@ -1,397 +1,92 @@
-# HomeMind：家庭场景智能家居 Agent
+# HomeMind
 
-![Python](https://img.shields.io/badge/Python-3.11+-blue.svg)
-![License](https://img.shields.io/badge/License-MIT-green.svg)
-![Architecture](https://img.shields.io/badge/Architecture-Edge--Cloud-orange.svg)
+HomeMind 把家庭设备控制、个人记忆、端侧感知和持续学习放在同一个可观察的执行流程中。Web 与 CLI 使用同一套身份、任务、设备回执和 SQLite 存储。默认使用明确标注的模拟家庭；真实设备通过 Home Assistant REST 接入，只有读回状态与目标一致才报告完成。
 
-**赛题方向：** 兴享智家（2026 中兴捧月）  
-**当前形态：** 端侧优先、可选端云协同、可持续学习、可渐进自动化的家庭智能体
+**[功能、论文和仓库对照](docs/FEATURE_SOURCES.md)** · [实现与验收记录](docs/IMPLEMENTATION.md) · [决策与感知](docs/INTELLIGENCE_SOURCES.md) · [RSI 实验](docs/EVOLUTION_SOURCES.md) · [家庭算法](docs/HOUSEHOLD_SOURCES.md)
 
----
+## 运行
 
-## 项目概述
+在 PowerShell 中使用 Python 3.11 和 uv：
 
-HomeMind 面向家庭智能家居场景，目标不是做一个只能识别固定命令的控制器，而是做一个：
-
-- 能理解模糊表达的 Agent
-- 能保留上下文和用户偏好的 Agent
-- 能在需要时调用云端、但始终由端侧掌握执行权的 Agent
-- 能逐步引入自动化规则的 Agent
-
-当前仓库已经具备这些核心能力：
-
-- `BSR + LSR + LLM` 的自然语言主链路
-- 本地 `RAG` 记忆与偏好闭环
-- `DQN` 主动推荐骨架
-- `Vosk` 本地语音识别 + 中英/口语/方言归一化
-- `SessionStore / PreferenceStore` 结构化持久化
-- `PrivacyRedactor` 最小必要上下文上传
-- `InferenceRouter` 本地 / 云端 / 澄清 / fallback 路由
-- `CommandValidator` 执行前校验
-- `TAP` 最小规则引擎、规则存储、规则自动调度
-- Web 控制台中的规则、记忆、隐私可视化面板
-
----
-
-## 当前架构
-
-当前 HomeMind 更接近下面这条链路：
-
-```text
-用户文本 / 语音输入
--> LanguageNormalizer
--> BSR 候选召回
--> LSR 轻量精排
--> InferenceRouter
-   -> local
-   -> cloud
-   -> clarify
-   -> fallback
--> PrivacyRedactor（仅 cloud path）
--> LLMDecider / CloudClient
--> CommandValidator
--> DeviceController / SceneSwitcher / InfoQuery
--> SessionStore / PreferenceStore / KnowledgeBase 写回
+```powershell
+cd D:/HomeMind
+uv venv --python 3.11 .venv
+uv pip install --python .venv/Scripts/python.exe -r requirements-core.txt
+.venv/Scripts/python.exe main.py
 ```
 
-自动化链路独立存在：
+浏览器打开 <http://127.0.0.1:5000>。`python run_web.py` 仍指向同一入口。终端模式使用 `python main.py --cli`，可以输入「打开书桌灯，亮度70%」「关闭它」或 `/devices`。
 
-```text
-TAPRuleStore
--> TAPEngine
--> Scheduler
--> CommandValidator
--> 执行层
+已有 `.venv` 可直接运行。也可以用 `python -m venv .venv` 和该环境的 `python -m pip install -r requirements-core.txt` 安装。模拟与真实模式分别使用 `data/runtime/simulated.sqlite3`、`data/runtime/real.sqlite3`，支持 `--store` 指定独立数据库。数据库会绑定运行模式及真实网关身份，防止模拟任务被直接交给物理设备。
+
+真实家庭需要将 `.env.example` 复制为 `.env`，配置 `HOME_ASSISTANT_URL` 与 `HOME_ASSISTANT_TOKEN`，再执行：
+
+```powershell
+.venv/Scripts/python.exe main.py --mode real
 ```
 
----
+网关未配置或不可达时，接口会报告未完成。请在 Home Assistant 中维护真实实体及协议集成；HomeMind 使用稳定的实体 ID，支持灯、开关、空调、风扇、窗帘和媒体设备的受约束状态操作。房间与户型位置可在界面保存，图像中的设备坐标在感知页单独绑定。
 
-## 核心能力
+本机回环访问使用本机管理员身份。绑定其他地址时（例如 `--host 0.0.0.0`），需要成员令牌；首次创建管理员时仅在终端显示令牌。管理员可在成员接口创建限定设备的成员或只读身份，并即时撤销。浏览器会话、每次事件查询和每个设备步骤都重新检查权限。`HOMEMIND_HOUSEHOLD` 标识真实安装所属家庭，默认 `local`。
 
-| 能力 | 当前状态 |
-|------|------|
-| 模糊意图理解 | 已实现 |
-| 端云协同路由 | 已实现 |
-| 执行前白名单/范围校验 | 已实现 |
-| 上下文持久化 | 已实现 |
-| 长期结构化偏好 | 已实现 |
-| 隐私脱敏与最小必要上传 | 已实现 |
-| 本地语音识别 | 已实现（Vosk） |
-| 中英/口语/方言归一化 | 已实现基础版 |
-| TAP 规则管理 | 已实现基础版 |
-| TAP 自动调度 | 已实现基础版 |
-| Web 可视化面板 | 已实现基础版 |
+从本机模式切换到局域网访问，或需要恢复管理员令牌时，先执行 `python main.py --issue-owner-token`（真实模式加 `--mode real`，自定义存储继续带 `--store`）。该操作轮换管理员令牌，旧令牌随即失效。创建成员和替换共享户型需要拥有全部设备范围的管理员。
 
----
+## 使用流程
 
-## 目录结构
+| 入口 | 可操作能力 |
+|---|---|
+| 家庭与对话 | 设备真实读回、房间地图、精确中文控制、指代追问、执行已教技能、结果证据 |
+| 技能与任务 | 从成功设备事件学习、参数化步骤、组合快照、逐步或完整运行、暂停、恢复、取消 |
+| 家庭记忆 | 成员私有记忆、来源和历史、生效与失效时间、临时覆盖后恢复、纠正和撤销 |
+| 提醒 | 上下文 Bandit、明确反馈、忽略和打断、ACE 经验整理、使用已发布策略或候选程序 |
+| 家庭实验室 | 活动融合、多成员约束求解、热过程预演、因果分析、能源排程、外部天气和日历 |
+| 决策与感知 | Choice / Bool / Score、本地模型拟合、校准与蒸馏、声音事件、图像物体定位、流式语音与打断 |
+| 进化 | 分组数据回放、GEPA 候选、受限代码评测、多代改进器对照、发布、回滚和训练数据导出 |
 
-```text
-HomeMind/
-├── main.py
-├── run_web.py
-├── web/
-│   ├── server.py
-│   ├── protocol_config.json
-│   └── client/
-│       └── index.html
-├── core/
-│   ├── constants.py
-│   ├── security.py
-│   ├── automation/
-│   │   ├── tap_engine.py
-│   │   └── tap_rules.py
-│   ├── bsr/
-│   │   └── candidate_recall.py
-│   ├── dqn/
-│   │   └── policy.py
-│   ├── execution/
-│   │   └── command_validator.py
-│   ├── language/
-│   │   └── normalizer.py
-│   ├── llm/
-│   │   ├── cloud_client.py
-│   │   └── decision.py
-│   ├── lsr/
-│   │   └── precision_ranking.py
-│   ├── memory/
-│   │   ├── preference_store.py
-│   │   └── session_store.py
-│   ├── privacy/
-│   │   └── redactor.py
-│   ├── rag/
-│   │   └── knowledge_base.py
-│   ├── router/
-│   │   └── inference_router.py
-│   ├── utils/
-│   │   └── embedding.py
-│   └── voice/
-│       ├── feedback_store.py
-│       └── vosk_asr.py
-├── demo/
-├── tools/
-├── models/
-│   └── asr/
-├── tests/
-└── data/
+对话的无模型路径使用明确的设备名称和数值语法，歧义时要求选择设备。它会把解析出的候选交给类型化决策器，再通过独立执行器操作设备。可配置 OpenAI 兼容的本地或远程对话模型处理自由问答和柔性表达，结构化建议仍须通过设备目录、参数与权限校验后执行。在线调用需要当前轮次授权、延迟及成本预算。详见 [对话模型](docs/CHAT_MODEL.md)。词法回退分数不代表经家庭数据校准的概率。
+
+TAP 自动化继续复用原有规则引擎，通过持久任务执行定时、星期、固定节日和传感器阈值规则。规则快照、触发去重、重启恢复、优先级冲突和停用原因见 [自动化说明](docs/AUTOMATION.md)。服务运行期间由有界后台执行器检查，退出服务后停止。
+
+## 离线、在线和端侧模型
+
+核心的设备模拟、记忆、上下文学习、数值求解、候选评测和 GEPA 本地结构化指令搜索不需要云端密钥。真实 HA 可在家庭局域网工作。在线天气、日历和 EMHASS 使用管理员配置的数据源，不接受模型给出的任意地址。
+
+Laya 使用本地检查点；Jev 使用 TypeSafe 的托管接口。Jev 还需要当前请求同时允许网络、公开上下文、云端调用，并满足时间与单次成本预算。上下文只发送允许的数值字段，文本经过脱敏。详见 [环境变量与准确的请求格式](docs/INTELLIGENCE_SOURCES.md)。
+
+按需要安装可选环境：
+
+```powershell
+# 本地 ASR / TTS；还需配置模型文件路径。
+uv pip install --python .venv/Scripts/python.exe -r requirements-speech.txt
+# do-mpc、DoWhy 和 CityLearn 研究后端。
+uv pip install --python .venv/Scripts/python.exe -r requirements-household.txt
 ```
 
----
+CLAP、Qwen3-VL、Laya 的包、权重、精确来源与运行记录在 [感知说明](docs/INTELLIGENCE_SOURCES.md)。模型和下载源码放在忽略目录 `.upstream/`，Git 分发适配器、依赖版本、来源链接和必要许可证。摄像机视角坐标与户型坐标分开保存；不同视角的定位证据不会直接合并。
 
-## 快速开始
+`requirements-edge.txt` 提供已运行过的兼容组合；按目标设备选择同版本的 PyTorch CPU 或 CUDA 轮子。已完成本地 Sherpa ASR/TTS 往返、CLAP 录音分类、Laya 离线设备选择，以及 Qwen3-VL 在固定图片上的物体定位，原始输入条件与模型结果见感知说明。
 
-### 1. 安装依赖
+## RSI 的实现边界
 
-```bash
-pip install -r requirements.txt
-pip install -r requirements-web.txt
+反馈先记录为独立曝光和结果，再影响上下文 Bandit 及 ACE 经验。个人记忆可纠正并保留时间历史。决策模型可以从标签训练，或从配置的本地教师蒸馏；激活绑定具体模型版本与用途。
+
+候选搜索使用互不重叠的训练、选择和封存分组。GEPA 调用真实优化库，本地路径优化可解释的结构化提醒指令；模型反思路径通过 Python 提供方接口配置。代码候选只能使用有界表达式指令集，经过独立行为评分后才能成为可发布版本。发布检查父版本和当前修订，回滚恢复此前候选。多代搜索会比较等预算的改进策略，保留每代父子关系和冻结后得出的封存分数。
+
+本次小型合成实验中，GEPA 的封存结果为 1/2 → 2/2；另一组等预算的两代改进器结果为 5/8 → 8/8。这些结果说明实现流程可运行，未测得真实家庭长期收益。改进器不具有修改执行权限、评分器或应用源代码的权限。Docker 评测需要可用的本机容器环境；Agent Lightning 提供真实反馈导出和上游训练入口，需要 Linux、VERL 与 GPU 环境，当前没有已完成的训练收益报告。
+
+## 验证与来源
+
+新功能的行为测试位于 `tests/platform`、`tests/intelligence`、`tests/evolution` 和 `tests/household`。本轮先观察目标行为失败，再实现并检查对应功能；未将文件存在、导入成功或启动成功当作功能验收。
+
+```powershell
+uv pip install --python .venv/Scripts/python.exe -r requirements-dev.txt
+# 选择对应变更的行为文件；真实可选后端使用各来源说明中的环境。
+.venv/Scripts/python.exe -m pytest tests/platform/test_tasks.py tests/platform/test_product_api.py -q
+.venv/Scripts/python.exe -m ruff check core/platform core/evolution core/household core/intelligence web/api_v2.py main.py
 ```
 
-如果你使用 conda：
+真实库计算、协议测试服务、模型推理和现场设备证据分别记录。没有连接真实 HA、物理摄像头/麦克风、Jev 账户或 GPU 训练集群时，相应能力保留配置入口及明确的未验证状态。历史 99/125 项测试和论文中的响应时间不是本轮结果。
 
-```bash
-conda activate homemind
-pip install -r requirements-web.txt
-```
+安全控制对照 [A2ABreak 本地基线 v1.0](docs/SECURITY_BOUNDARIES.md)，包含所有 11 项的适用性、执行点和实际证据；研究方案仍需部署环境验证。
 
-### 2. 准备 Vosk 模型
-
-将模型放到：
-
-```text
-models/asr/vosk-model-small-cn-0.22/
-models/asr/vosk-model-small-en-us-0.15/
-```
-
-说明见：
-
-- [models/asr/README.md](./models/asr/README.md)
-- [VOSK_ASR_PLAN.md](./VOSK_ASR_PLAN.md)
-
-### 3. 运行 CLI
-
-```bash
-python main.py
-```
-
-### 4. 运行 Web
-
-```bash
-python run_web.py --mode simulated --port 5000
-```
-
-访问：
-
-```text
-http://localhost:5000
-```
-
----
-
-## Web 控制台当前支持
-
-- 文本指令输入
-- 本地语音上传识别
-- 设备控制
-- 场景切换
-- BSR / LSR / LLM / 执行 流水线可视化
-- 语音反馈提交
-- 自动化规则创建、启停、删除、手动评估
-- 规则自动调度开关
-- 记忆与偏好面板
-- 隐私与云调用面板
-
----
-
-## 关键模块说明
-
-### 1. Inference Router
-
-文件：
-
-- `core/router/inference_router.py`
-
-职责：
-
-- 明确命令本地直达
-- 中等置信度请求决定是否上云
-- 低置信度请求直接澄清
-- 云端不可用时 fallback
-
-### 2. Command Validator
-
-文件：
-
-- `core/execution/command_validator.py`
-
-职责：
-
-- 字段校验
-- 设备白名单校验
-- 动作白名单校验
-- 参数范围校验
-- 风险等级判断
-
-### 3. Structured Memory
-
-文件：
-
-- `core/memory/session_store.py`
-- `core/memory/preference_store.py`
-- `core/rag/knowledge_base.py`
-
-分工：
-
-- `SessionStore`：短期会话状态
-- `PreferenceStore`：长期结构化偏好
-- `KnowledgeBase`：可检索文本记忆
-
-### 4. Privacy
-
-文件：
-
-- `core/privacy/redactor.py`
-
-职责：
-
-- 构造最小必要云端上下文
-- 避免上传完整历史、原始日志和敏感细节
-
-### 5. TAP Automation
-
-文件：
-
-- `core/automation/tap_engine.py`
-- `core/automation/tap_rules.py`
-
-职责：
-
-- 规则存储
-- 规则评估
-- 简单冲突消解
-- 后台自动调度
-
----
-
-## 当前主要接口
-
-### 基础接口
-
-| 端点 | 方法 | 说明 |
-|------|------|------|
-| `/api/status` | GET | 系统状态 |
-| `/api/query` | POST | 自然语言查询 |
-| `/api/devices/<device>/control` | POST | 设备控制 |
-| `/api/scenes/<scene>/switch` | POST | 场景切换 |
-| `/api/info/<info_type>` | GET | 信息查询 |
-
-### 记忆 / 隐私
-
-| 端点 | 方法 | 说明 |
-|------|------|------|
-| `/api/preferences` | GET | 结构化偏好快照 |
-| `/api/memory/summary` | GET | 记忆摘要 |
-| `/api/privacy/status` | GET | 隐私与云调用状态 |
-
-### 语音
-
-| 端点 | 方法 | 说明 |
-|------|------|------|
-| `/api/voice/transcribe` | POST | 本地语音识别 |
-| `/api/voice/feedback` | POST | 语音反馈写回 |
-
-### DQN
-
-| 端点 | 方法 | 说明 |
-|------|------|------|
-| `/api/dqn/recommend` | GET | 主动推荐 |
-| `/api/dqn/feedback` | POST | 推荐反馈 |
-
-### TAP 规则
-
-| 端点 | 方法 | 说明 |
-|------|------|------|
-| `/api/rules` | GET | 列出规则 |
-| `/api/rules` | POST | 创建规则 |
-| `/api/rules/<id>` | PUT | 更新规则 |
-| `/api/rules/<id>` | DELETE | 删除规则 |
-| `/api/rules/<id>/toggle` | POST | 启停规则 |
-| `/api/rules/evaluate` | POST | 评估规则 |
-| `/api/rules/scheduler` | GET | 调度器状态 |
-| `/api/rules/scheduler` | POST | 启停调度器 |
-
----
-
-## 语音能力现状
-
-当前仓库已经不是“浏览器 Web Speech API 唯一路径”，而是：
-
-- 浏览器负责录音
-- 服务端 `/api/voice/transcribe` 接收音频
-- `VoskASR` 本地完成转写
-- `LanguageNormalizer` 做中英/口语/方言归一化
-- 用户可通过 `/api/voice/feedback` 提交反馈并写回历史
-
----
-
-## 隐私边界说明
-
-HomeMind 当前采用的是：
-
-- **端侧优先**
-- **必要时可选云端协同**
-- **端侧保留最终执行权**
-
-云端路径下，上传的不是完整家庭原始数据，而是：
-
-- 时间
-- 温湿度
-- 在家人数
-- 当前场景
-- Top-K 候选动作
-- 少量偏好摘要
-
-执行前还会经过端侧命令校验。
-
----
-
-## 当前测试
-
-当前仓库已覆盖的测试包括：
-
-- 路由与命令校验
-- 结构化上下文与偏好持久化
-- TAP 引擎与规则接口
-- CLI / Web mock 主流程
-- 语音反馈历史
-- SVG 户型图、设备映射和设备 CRUD
-- 本地敏感数据加密与韧性恢复
-
-当前全量自动化测试结果：`99 passed`。
-
-运行：
-
-```bash
-python -m pytest -q
-```
-
----
-
-## 后续可继续扩展
-
-目前还适合继续做的方向：
-
-- 规则编辑 UI 进一步完善
-- 更丰富的 TAP 条件类型
-- 更细粒度的隐私可视化
-- 更精细的记忆摘要与偏好展示
-- 更强的云端模型接入
-- README / 答辩材料继续收口
-
----
-
-## 相关文档
-
-- [UPGRADE_PLAN.md](./UPGRADE_PLAN.md)
-- [CONTEXT_PRIVACY_PLAN.md](./CONTEXT_PRIVACY_PLAN.md)
-- [VOSK_ASR_PLAN.md](./VOSK_ASR_PLAN.md)
+旧版 BSR/LSR、DQN、RAG、Vosk 研究代码保留在仓库，原主类位于 `core/legacy_agent.py`，历史说明见 [旧版 README](https://github.com/wblxr408/HomeMind/blob/68f05abf4110eddc557d7ebbc986880b592ed6f2/README.md)。旧全局 Web 会话服务不是本次产品入口；主入口只使用 `/api/v2`。旧研究环境依赖分别保存在 `requirements-legacy*.txt`。新存储按成员隔离，历史无归属文件不会自动分配给某位成员。
