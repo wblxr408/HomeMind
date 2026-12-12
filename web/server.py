@@ -1,6 +1,5 @@
 ﻿"""
-HomeMind Web 服务 - 中央指令器
-提供 REST API 和 WebSocket 接口，连接智能家居 Agent 与前端控制面板
+HomeMind 旧版 REST API 和 WebSocket 服务
 """
 import inspect
 import json
@@ -92,7 +91,7 @@ import tools.dqn_feedback
 from tools.dqn_feedback import DQNFeedback as DQNFeedbackTool
 
 # Web 服务配置
-app = Flask(__name__, static_folder='client', static_url_path='/web/client')
+app = Flask(__name__, static_folder=None)
 CORS(app, resources={r"/api/*": {"origins": "*"}})
 app.config['SECRET_KEY'] = 'homemind-secret-key-2024'
 socketio = SocketIO(app, cors_allowed_origins="*", async_mode='threading')
@@ -4432,168 +4431,9 @@ def init_agent(mode: str = None, protocol_gateway=None, force_reinit: bool = Fal
         return agent
 
 
-@app.route("/")
-def index():
-    """首页"""
-    return """
-    <!DOCTYPE html>
-    <html lang="zh-CN">
-    <head>
-        <meta charset="UTF-8">
-        <meta name="viewport" content="width=device-width, initial-scale=1.0">
-        <title>HomeMind</title>
-        <link rel="preconnect" href="https://fonts.googleapis.com">
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-        <link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=IBM+Plex+Mono:wght@400;500&family=Cormorant+Garamond:ital,wght@0,400;1,400&display=swap" rel="stylesheet">
-        <style>
-            * { margin: 0; padding: 0; box-sizing: border-box; }
-            :root {
-                --paper: #f5f2ec;
-                --paper-dark: #ebe7df;
-                --paper-line: #d4cfc5;
-                --amber: #c4873a;
-                --amber-light: #d4a55a;
-                --cyan: #2a8a7e;
-                --text-dark: #2c2418;
-                --text-mid: #5a5040;
-                --text-light: #8a8070;
-                --font-title: 'DM Serif Display', serif;
-                --font-mono: 'IBM Plex Mono', monospace;
-                --font-narrative: 'Cormorant Garamond', serif;
-            }
-            body {
-                font-family: var(--font-title);
-                background: var(--paper);
-                color: var(--text-dark);
-                min-height: 100vh;
-                display: flex;
-                flex-direction: column;
-                align-items: center;
-                justify-content: center;
-                background-image: repeating-linear-gradient(
-                    0deg, transparent, transparent 28px,
-                    var(--paper-line) 28px, var(--paper-line) 29px
-                );
-            }
-            .container {
-                text-align: center;
-                padding: 64px;
-                border: 0.5px solid var(--paper-line);
-                background: var(--paper);
-                max-width: 640px;
-            }
-            .label {
-                font-family: var(--font-mono);
-                font-size: 10px;
-                letter-spacing: 3px;
-                text-transform: uppercase;
-                color: var(--text-light);
-                margin-bottom: 24px;
-            }
-            h1 {
-                font-family: var(--font-title);
-                font-size: 72px;
-                font-weight: 400;
-                letter-spacing: -2px;
-                margin-bottom: 16px;
-                color: var(--text-dark);
-            }
-            .subtitle {
-                font-family: var(--font-narrative);
-                font-style: italic;
-                font-size: 22px;
-                color: var(--text-mid);
-                margin-bottom: 56px;
-                line-height: 1.6;
-            }
-            .divider {
-                width: 48px;
-                height: 1px;
-                background: var(--amber);
-                margin: 0 auto 48px;
-            }
-            .enter-btn {
-                display: inline-block;
-                padding: 18px 48px;
-                border: 0.5px solid var(--text-dark);
-                background: var(--text-dark);
-                color: var(--paper);
-                font-family: var(--font-mono);
-                font-size: 12px;
-                letter-spacing: 2px;
-                text-transform: uppercase;
-                text-decoration: none;
-                transition: all 0.2s;
-            }
-            .enter-btn:hover {
-                background: var(--amber);
-                border-color: var(--amber);
-            }
-            .meta {
-                font-family: var(--font-mono);
-                font-size: 10px;
-                color: var(--text-light);
-                margin-top: 32px;
-                letter-spacing: 1px;
-            }
-            .sensor-bar {
-                display: flex;
-                justify-content: center;
-                gap: 32px;
-                margin-top: 40px;
-                padding-top: 40px;
-                border-top: 0.5px solid var(--paper-line);
-            }
-            .sensor-item {
-                text-align: center;
-            }
-            .sensor-label {
-                font-family: var(--font-mono);
-                font-size: 9px;
-                letter-spacing: 1px;
-                color: var(--text-light);
-                margin-bottom: 8px;
-            }
-            .sensor-value {
-                font-family: var(--font-mono);
-                font-size: 24px;
-                font-weight: 500;
-                color: var(--cyan);
-            }
-        </style>
-    </head>
-    <body>
-        <div class="container">
-            <div class="label">HomeMind Central Controller</div>
-            <h1>HomeMind</h1>
-            <p class="subtitle">智能家居中央指令器<br>安静地感知，精准地响应</p>
-            <div class="divider"></div>
-            <a href="/web/client/index.html" class="enter-btn">进入控制台</a>
-            <div class="sensor-bar">
-                <div class="sensor-item">
-                    <div class="sensor-label">TEMPERATURE</div>
-                    <div class="sensor-value">25°C</div>
-                </div>
-                <div class="sensor-item">
-                    <div class="sensor-label">HUMIDITY</div>
-                    <div class="sensor-value">60%</div>
-                </div>
-                <div class="sensor-item">
-                    <div class="sensor-label">STATUS</div>
-                    <div class="sensor-value">ONLINE</div>
-                </div>
-            </div>
-            <div class="meta">v2.4.0 // EST. 2024</div>
-        </div>
-    </body>
-    </html>
-    """
-
-
 if __name__ == "__main__":
     print("=" * 50)
-    print("  HomeMind 中央指令器")
-    print("  Web 控制面板 + 智能家居协议支持")
+    print("  HomeMind 旧版 API 服务")
     print("=" * 50)
     
     # 从环境变量读取模式
@@ -4605,7 +4445,6 @@ if __name__ == "__main__":
     # 启动服务
     print("\n[启动] Web 服务运行在 http://localhost:5000")
     print("[启动] API 文档: http://localhost:5000/api/status")
-    print("[启动] 控制面板: 打开 web/client/index.html")
     print("\n按 Ctrl+C 停止服务\n")
     
     socketio.run(app, host="127.0.0.1", port=5000, debug=True, allow_unsafe_werkzeug=True)

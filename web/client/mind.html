@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="zh-CN" data-theme="morandi-atelier">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
@@ -11,36 +11,31 @@
   <body>
     <a class="skip" href="#content">跳到主要内容</a>
     <div class="shell">
-      <aside>
-        <div class="brand">
+      <header class="topbar">
+        <div class="topbar-brand">
           <img src="/assets/homemind-logo.png" alt="" />
-          <div><b>HomeMind</b><small>家庭控制台</small></div>
-        </div>
-        <nav aria-label="主导航" id="nav"></nav>
-        <div class="identity">
-          <span class="avatar" aria-hidden="true">人</span>
-          <div><strong id="member">家庭成员</strong><small id="role"></small></div>
-          <button class="account" id="account" aria-label="切换成员">⇄</button>
-        </div>
-      </aside>
-      <main id="content" tabindex="-1">
-        <header>
           <div>
-            <span class="date" id="date"></span>
-            <h1 id="title">家庭概览</h1>
+            <b>HomeMind</b>
+            <span class="clock-line"><span id="clock" class="clock"></span><span class="date" id="date"></span></span>
           </div>
-          <div class="header-actions">
-            <span class="status" id="mode">正在连接</span
-            ><button
-              class="icon-button"
-              id="refresh"
-              aria-label="刷新当前页面"
-              title="刷新当前页面"
-            >
-              ↻
-            </button>
+        </div>
+        <nav aria-label="主导航" id="nav" class="top-nav"></nav>
+        <div class="topbar-actions">
+          <button type="button" class="ambient-pill" id="ambient-voice" aria-pressed="false" title="开启后可直接呼唤「小家」下达指令，无需点击屏幕">
+            <span class="ambient-dot" aria-hidden="true"></span>
+            <span id="ambient-label">静默语音</span>
+          </button>
+          <span class="status" id="mode">正在连接</span>
+          <button class="icon-button" id="refresh" aria-label="刷新当前页面" title="刷新当前页面"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19.5 12a7.5 7.5 0 1 1-2.3-5.4M19.5 4.5V9h-4.5"/></svg></button>
+          <div class="identity-pill">
+            <span class="avatar" aria-hidden="true">人</span>
+            <div><strong id="member">家庭成员</strong><small id="role"></small></div>
+            <button class="account" id="account" aria-label="切换成员"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 8h13l-3-3M19 16H6l3 3"/></svg></button>
           </div>
-        </header>
+        </div>
+      </header>
+      <main id="content" tabindex="-1">
+        <h1 id="title" class="page-heading">家庭概览</h1>
         <div id="notice" role="status" aria-live="polite"></div>
         <div id="page" aria-busy="true"></div>
       </main>

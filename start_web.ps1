@@ -43,9 +43,7 @@ Write-Host "  Current Python:"
 python --version
 Write-Host ""
 Write-Host "  Access URLs:" -ForegroundColor Green
-Write-Host "    - Entry Page:    $BaseUrl/" -ForegroundColor White
-Write-Host "    - Control Panel: $BaseUrl/web/client/index.html" -ForegroundColor White
-Write-Host "    - API Status:    $BaseUrl/api/status" -ForegroundColor White
+Write-Host "    - Control Panel: $BaseUrl/" -ForegroundColor White
 Write-Host ""
 Write-Host "  Runtime:" -ForegroundColor Green
 Write-Host "    - Mode:          $Mode" -ForegroundColor White

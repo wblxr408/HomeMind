@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>布鲁克菲尔德 · HomeMind 全屋三维与室内漫游</title>
+<link rel="icon" href="../homemind-logo.png">
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#192622;color:#fff6e1;font:14px system-ui;overflow:hidden}
+canvas{width:100vw;height:100dvh;display:block;touch-action:none;cursor:grab;outline:0}
+canvas:active{cursor:grabbing}
+header,footer{position:absolute;left:22px;right:22px;display:flex;justify-content:space-between;align-items:center;gap:10px;pointer-events:none}
+header{top:18px}footer{bottom:18px;align-items:end}
+nav,#compass,#tip,#status{background:#14201dec;border:1px solid #bd9a6688;box-shadow:0 6px 24px #120c0838;border-radius:12px;pointer-events:auto}
+nav{display:flex;align-items:center;padding:5px;gap:3px}
+strong{font:18px Georgia;color:#efd296;padding:0 11px;border-right:1px solid #b593655c}
+button,select{font:inherit;color:inherit;background:transparent;border:0;padding:8px;cursor:pointer;border-radius:7px}
+button:hover,select:hover{background:#ffffff24} option{background:#182621}
+#status{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);padding:20px 28px;text-align:center}
+#compass{padding:9px 11px;cursor:pointer}
+#compass svg{display:block;width:158px;margin-bottom:5px}
+#compass.collapsed svg{display:none}
+#where{font-size:12px;color:#f4deb5}
+#tip{padding:10px 16px;color:#eee2cf;font-size:13px}
+#pad{display:none;position:absolute;bottom:25px;left:24px;width:118px;height:118px;border-radius:50%;background:#19262265;border:1px solid #ffedc6ac;touch-action:none}
+#pad span{position:absolute;left:35px;top:35px;width:46px;height:46px;border-radius:50%;background:#ffebc8bf}
+@media(pointer:coarse),(max-width:680px){#pad{display:block}#tip,strong{display:none}footer{left:auto;right:10px}#compass svg{width:109px}header{left:8px;right:8px;top:9px;gap:4px;flex-wrap:wrap}nav{gap:0;padding:3px}button,select{font-size:13px;padding:7px 4px}}
+header{flex-wrap:wrap}
+nav button[aria-pressed=true],#switch{background:#edcf94;color:#192723}
+button:disabled{opacity:.52;cursor:default}
+body:not(.overview) .whole,body.overview .inside,body.overview #pad{display:none}
+#labels{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+#labels button{pointer-events:auto;position:absolute;transform:translate(-50%,-50%);font:600 14px system-ui;background:#172522ed;color:#fff0c9;white-space:nowrap;padding:5px 9px;border:1px solid #e1c18c;border-radius:7px;box-shadow:0 2px 6px #432a1773}
+#labels button:hover,#labels button:focus-visible{background:#f1d399;color:#241a10}
+body.overview footer{left:18px;right:18px;color:#483423;align-items:center}
+#identity{font:600 19px SimSun,serif}
+#identity small{font:13px system-ui;margin-left:8px}
+#north{display:inline-block;color:#754a29;margin-right:10px}
+#guide{font-size:13px;background:#fff9ebd9;border-radius:8px;padding:8px 12px}
+.touch{display:none}
+@media(pointer:coarse),(max-width:680px){
+  #guide .desk,#identity small{display:none}
+  #guide .touch{display:inline}
+  #guide,#labels button{font-size:12px;padding:4px}
+  #identity{font-size:14px}
+  body.overview footer{left:8px;right:8px;bottom:10px}
+}
+</style>
+<link rel="stylesheet" href="device-view.css">
+<script type="module" src="walk.js"></script>
+</head>
+<body>
+<canvas tabindex="0" aria-label="室内漫游，WASD 行走，拖动或左右方向键转向"></canvas>
+<div id="labels" class="whole" hidden></div>
+<div id="pins" hidden><svg aria-hidden="true"></svg></div>
+<aside id="device-panel" aria-label="设备布置" hidden>
+  <div class="plan-head">
+    <div><span>布鲁克菲尔德 · 设备布置</span><button id="plan-reset">重置</button></div>
+    <div id="plan-total"></div>
+    <input id="plan-search" type="search" aria-label="查找设备或替代名称" placeholder="搜索设备、替代名称或位置">
+    <div class="plan-filters">
+      <select id="plan-room" aria-label="设备分区"><option value="">全屋</option></select>
+      <select id="plan-type" aria-label="设备种类"><option value="">全部种类</option></select>
+    </div>
+  </div>
+  <div id="plan-title" role="status"></div>
+  <ul id="plan-list" aria-label="设备位置"></ul>
+  <div id="plan-note">规划数量按位置计，同处的替代设备只计一次。</div>
+</aside>
+<header>
+<nav><strong>HomeMind</strong>
+<button id="switch" disabled>全屋三维</button>
+<button id="splat" aria-pressed="false" title="切换 3D 高斯泼溅渲染视效" disabled>高斯泼溅</button>
+<button id="devices" aria-pressed="false" disabled>设备布置</button>
+<button id="plan-peers" hidden>同区编号</button>
+<select id="stop" class="inside" aria-label="前往视角" disabled><option>前往视角</option></select>
+<button class="whole" id="oblique">斜视</button><button class="whole" id="top">俯视</button>
+<select class="whole" id="layer" aria-label="模型层次">
+  <option value="cut">户型剖面</option><option value="open">全高去顶</option><option value="closed">完整外观</option>
+</select><button class="whole" id="names" aria-pressed="false" title="显示房名后点击进入房间">房名</button>
+</nav>
+<nav><select id="light" class="inside" aria-label="光照"><option>晨光</option><option>正午</option><option>夕照</option><option>夜灯</option></select>
+<select id="quality" aria-label="画质"><option>精细</option><option>流畅</option></select>
+<button id="full">全屏</button><button id="exit">退出</button></nav>
+</header>
+<div id="status" role="status">正在载入全屋模型…</div>
+<div id="pad" aria-label="拖动行走"><span></span></div>
+<footer>
+<button id="compass" class="inside" title="展开或收起地图"><svg viewBox="-3.1 -10.8 20 13" id="map" aria-hidden="true"></svg><span id="where"></span></button>
+<div id="tip" class="inside">点击地面/地图移形换影　·　W A S D 行走　·　拖动环视　·　Shift 快走　·　Esc 退出</div>
+<div id="identity" class="whole"><span id="north">↑</span>北　布鲁克菲尔德<small>约 168 m² · 含双阳台</small></div>
+<div id="guide" class="whole"><span class="desk">拖动旋转　·　右键平移　·　滚轮缩放　·　双击房间进入</span><span class="touch">拖动旋转 · 双指缩放 · 点房名进入</span></div>
+</footer>
+</body></html>
