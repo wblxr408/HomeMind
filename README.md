@@ -1,7 +1,7 @@
 # HomeMind：家庭场景智能家居 Agent
 
 ![Python](https://img.shields.io/badge/Python-3.11+-blue.svg)
-![License](https://img.shields.io/badge/License-MIT-green.svg)
+[![License: MITNC-1.0](https://img.shields.io/badge/License-MITNC--1.0-blue.svg)](LICENSE)
 ![Architecture](https://img.shields.io/badge/Architecture-Edge--Cloud-orange.svg)
 
 **赛题方向：** 兴享智家（2026 中兴捧月）  
